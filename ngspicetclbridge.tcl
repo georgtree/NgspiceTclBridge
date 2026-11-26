@@ -1,4 +1,4 @@
-package require argparse 0.65
+package require argparse 0.70
 
 namespace eval ::ngspicetclbridge {}
 
@@ -31,15 +31,18 @@ proc ::ngspicetclbridge::configure {args} {
     # Synopsis: ?-output list|vector? ?-ifexists error|replace?
     # Returns: selected option value for a single-option query; otherwise all settings as a dictionary.
     if {([llength $args]==1) && ([lindex $args 0] ne {-help})} {
-        set arguments [argparse -inline -help {Query or change package defaults. With no arguments returns all\
-                                                       settings.} {
+        set arguments [argparse -inline -synopsiscmd ::ngspicetclbridge::configure\
+                               -synopsis {?option? | ?-output list|vector? ?-ifexists error|replace?}\
+                               -help {Query or change package defaults. With no arguments returns all settings.} {
             {-output -key query -value output -help {Query the default output representation}}
             {-ifexists -key query -value ifexists -help {Query the default collision policy}}
         }]
         return [NativeConfigure [dict get $arguments query] {}]
     }
-    set arguments [argparse -inline -help {Query or change package defaults atomically. Defaults are local to this\
-                                                   interpreter.} {
+    set arguments [argparse -inline -synopsiscmd ::ngspicetclbridge::configure\
+                           -synopsis {?option? | ?-output list|vector? ?-ifexists error|replace?}\
+                           -help {Query or change package defaults atomically. Defaults are local to this\
+                                          interpreter.} {
         {-output= -enum {list vector} -help {Default representation: list or vector}}
         {-ifexists= -enum {error replace} -help {Default collision policy: error or replace}}
     }]
@@ -102,10 +105,10 @@ proc ::ngspicetclbridge::SIM::eventnodes {handle args} {
     # selected and mode. Raw symbols are optional; unsupported libraries retain analog functionality.  Each node is
     # registered once per loaded circuit. Changing selection or mode clears event history and known states.  Resume
     # retains registrations and histories. Disabled registrations remain alive until circuit replacement or handle
-    # destruction.  Event collection supports externally driven transient, operating-point and DC sweep analyses. After registering nodes, use the
-    # circuit subcommand to replace the circuit while idle. Mode and -all are retained; explicit -nodes selections,
-    # known states and histories are cleared. Direct source/reset/remcirc/setcirc/circbyline commands and
-    # circuit-changing scripts or aliases remain unsupported.
+    # destruction. Event collection supports externally driven transient, operating-point and DC sweep analyses. After
+    # registering nodes, use the circuit subcommand to replace the circuit while idle. Mode and -all are retained;
+    # explicit -nodes selections, known states and histories are cleared. Direct source/reset/remcirc/setcirc/circbyline
+    # commands and circuit-changing scripts or aliases remain unsupported.
     #
     # Transient modes collect through SendRawEvtData; OP/DC modes read settled node histories at numeric output
     # points. All modes preserve ngspice's printable strings, including drive strength.
@@ -116,7 +119,8 @@ proc ::ngspicetclbridge::SIM::eventnodes {handle args} {
     #
     # Synopsis: ?-all|-nodes names? ?-mode changes|snapshot|pernode?
     # Returns: dictionary describing support, available nodes, selected nodes and mode.
-    set arguments [argparse -inline -help {Discover or select raw event nodes; requires an idle simulator.} {
+    set arguments [argparse -synopsiscmd [list $handle eventnodes]\
+            -inline -help {Discover or select raw event nodes; requires an idle simulator.} {
         {-all -help {Select all event nodes}}
         {-nodes= -help {List of event node names; empty disables recording}}
         {-mode= -enum {changes snapshot pernode} -help {Publication mode}}
@@ -151,7 +155,8 @@ proc ::ngspicetclbridge::SIM::eventdata {handle args} {
     #
     # Synopsis: ?-clear?
     # Returns: dictionary of published event data.
-    set arguments [argparse -inline -help {Read raw event strings, or clear their history.} {
+    set arguments [argparse -synopsiscmd [list $handle eventdata]\
+            -inline -help {Read raw event strings, or clear their history.} {
         {-clear -help {Discard event history and pending records while retaining current states}}
     }]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle eventdata $arguments]]
@@ -190,7 +195,7 @@ proc ::ngspicetclbridge::SIM::command {handle args} {
     # The handle argument is supplied automatically when called as $handle command.
     # Synopsis: ?-capture? string
     # Synopsis: -clear
-    set arguments [argparse -inline -mixed -help {Send a command to ngspice.} {
+    set arguments [argparse -synopsiscmd [list $handle command] -inline -mixed -help {Send a command to ngspice.} {
         {-clear -help {Release command memory at an idle boundary; requires a script-free -noinit handle}}
         {-capture -help {Capture command output along with its result code}}
         {string? -help {Ngspice command line}}
@@ -235,7 +240,7 @@ proc ::ngspicetclbridge::SIM::circuit {handle args} {
     # failure does not restore it. Raw event histories and explicit node selections are cleared. The event mode and -all
     # selection are retained, with -all resolved against the new circuit before this call returns.  If automatic event
     # registration fails, the new circuit remains loaded and this command reports an error.
-    set arguments [argparse -inline -mixed -help {Load a circuit netlist.} {
+    set arguments [argparse -synopsiscmd [list $handle circuit] -inline -mixed -help {Load a circuit netlist.} {
         {-string -help {Interpret the circuit as newline-separated text instead of a Tcl list}}
         {value -help {Circuit netlist}}
     }]
@@ -253,7 +258,8 @@ proc ::ngspicetclbridge::SIM::plot {handle args} {
     # Returns: current plot, or list of all plots, or list of all vectors
     #
     # The handle argument is supplied automatically when called as $handle plot.
-    set arguments [argparse -inline -help {Return the current plot, all plots, or vectors belonging to a plot.} {
+    set arguments [argparse -synopsiscmd [list $handle plot] -synopsis {?-all | -vecs name?} -inline\
+                           -help {Return the current plot, all plots, or vectors belonging to a plot.} {
         {-all -help {Return all plot names}}
         {-vecs= -help {Return vector names for the specified plot}}
     }]
@@ -274,7 +280,8 @@ proc ::ngspicetclbridge::SIM::inputpath {handle args} {
     # Returns: current path
     #
     # The handle argument is supplied automatically when called as $handle inputpath.
-    set arguments [argparse -inline -mixed -help {Query or set the ngspice input path.} {
+    set arguments [argparse -synopsiscmd [list $handle inputpath] -synopsis {-current | path} -inline -mixed\
+                           -help {Query or set the ngspice input path.} {
         {-current -help {Return the current input path}}
         {path? -help {Set the input path; required unless -current is supplied}}
     }]
@@ -347,13 +354,13 @@ proc ::ngspicetclbridge::SIM::waitevent {handle args} {
     # Returns: dictionary with information about event
     #
     # The handle argument is supplied automatically when called as $handle waitevent.
-    set arguments [argparse -inline -mixed -help {Wait for an ngspice event count. This does not drain the Tcl event\
-                                                          queue.} {
+    set arguments [argparse -synopsiscmd [list $handle waitevent] -inline -mixed\
+                           -help {Wait for an ngspice event count. This does not drain the Tcl event queue.} {
         {-since= -type wideinteger -validate {$arg >= 0} -help {Count captured before starting the operation; includes\
                                                                         callbacks already received}}
         {-n= -type wideinteger -validate {$arg > 0} -help {Required event count; defaults to one}}
-        {event -enum {send_char send_stat controlled_exit send_data send_init_data bg_running send_raw_evt event_init event_batch}\
-                 -help {Event to wait for}}
+        {event -enum {send_char send_stat controlled_exit send_data send_init_data bg_running send_raw_evt event_init\
+                              event_batch} -help {Event to wait for}}
         {timeout? -type wideinteger -help {Timeout in milliseconds; zero or negative waits indefinitely}}
     }]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle waitevent $arguments]]
@@ -403,7 +410,8 @@ proc ::ngspicetclbridge::SIM::asyncvector {handle args} {
     # does not exists.
     #
     # The handle argument is supplied automatically when called as $handle asyncvector.
-    set arguments [argparse -inline -mixed -help {Fetch an independent snapshot or metadata for a named vector.} {
+    set arguments [argparse -synopsiscmd [list $handle asyncvector] -inline -mixed\
+                           -help {Fetch an independent snapshot or metadata for a named vector.} {
         {-output= -enum {list vector} -help {Output representation; overrides the configured default}}
         {-ifexists= -enum {error replace} -help {Destination collision policy; overrides the configured default}}
         {-namespace= -help {Destination namespace; relative to the caller, created if missing}}
@@ -427,7 +435,8 @@ proc ::ngspicetclbridge::SIM::isrunning {handle args} {
     #
     # The handle argument is supplied automatically when called as $handle isrunning.
     # Synopsis: ?-help?
-    set arguments [argparse -inline -help {Return whether the simulation is running.} {}]
+    set arguments [argparse -synopsiscmd [list $handle isrunning] -inline\
+                           -help {Return whether the simulation is running.} {}]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle isrunning $arguments]]
 }
 
@@ -438,7 +447,7 @@ proc ::ngspicetclbridge::SIM::abort {handle args} {
     #
     # The handle argument is supplied automatically when called as $handle abort.
     # Synopsis: ?-help?
-    set arguments [argparse -inline -help {Abort an active event wait.} {}]
+    set arguments [argparse -synopsiscmd [list $handle abort] -inline -help {Abort an active event wait.} {}]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle abort $arguments]]
 }
 
@@ -452,7 +461,8 @@ proc ::ngspicetclbridge::SIM::destroy {handle args} {
     #
     # The handle argument is supplied automatically when called as $handle destroy.
     # Synopsis: ?-help?
-    set arguments [argparse -inline -help {Destroy the simulator handle and its owned live vectors.} {}]
+    set arguments [argparse -synopsiscmd [list $handle destroy] -inline\
+                           -help {Destroy the simulator handle and its owned live vectors.} {}]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle destroy $arguments]]
 }
 
@@ -480,7 +490,8 @@ proc ::ngspicetclbridge::SIM::flush {handle args} {
     # The handle argument is supplied automatically when called as $handle flush.
     # Synopsis: ?-help?
     # Returns: empty string
-    set arguments [argparse -inline -help {Publish buffered live data without processing the Tcl event loop.} {}]
+    set arguments [argparse -synopsiscmd [list $handle flush] -inline\
+                           -help {Publish buffered live data without processing the Tcl event loop.} {}]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle flush $arguments]]
 }
 
@@ -534,7 +545,8 @@ proc ::ngspicetclbridge::SIM::vectors {handle args} {
     # Returns: dict with vectors values accumulated up to this point in internal structure
     #
     # The handle argument is supplied automatically when called as $handle vectors.
-    set arguments [argparse -inline -help {Return accumulated live samples or live RBC vector bindings.} {
+    set arguments [argparse -synopsiscmd [list $handle vectors] -inline\
+                           -help {Return accumulated live samples or live RBC vector bindings.} {
         {-clear -help {Clear the accumulated data}}
     }]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle vectors $arguments]]
@@ -557,7 +569,8 @@ proc ::ngspicetclbridge::SIM::initvectors {handle args} {
     # Returns: dict with initial vector metadata saved in internal structure
     #
     # The handle argument is supplied automatically when called as $handle initvectors.
-    set arguments [argparse -inline -help {Return vector initialization metadata.} {
+    set arguments [argparse -synopsiscmd [list $handle initvectors] -inline\
+                           -help {Return vector initialization metadata.} {
         {-clear -help {Clear the accumulated data}}
     }]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle initvectors $arguments]]
@@ -583,7 +596,7 @@ proc ::ngspicetclbridge::SIM::messages {handle args} {
     # Synopsis: ?-clear?
     #
     # The handle argument is supplied automatically when called as $handle messages.
-    set arguments [argparse -inline -help {Return accumulated ngspice messages.} {
+    set arguments [argparse -synopsiscmd [list $handle messages] -inline -help {Return accumulated ngspice messages.} {
         {-clear -help {Clear the accumulated data}}
     }]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle messages $arguments]]
@@ -607,7 +620,7 @@ proc ::ngspicetclbridge::SIM::eventcounts {handle args} {
     # Returns: returns a dict with keys as events names, and counts for each event as a value
     #
     # The handle argument is supplied automatically when called as $handle eventcounts.
-    set arguments [argparse -inline -help {Return accumulated event counters.} {
+    set arguments [argparse -synopsiscmd [list $handle eventcounts] -inline -help {Return accumulated event counters.} {
         {-clear -help {Clear the accumulated data}}
     }]
     return [uplevel 1 [list ::ngspicetclbridge::NativeCall $handle eventcounts $arguments]]
@@ -655,7 +668,9 @@ namespace eval ::ngspicetclbridge {
         }]
         dict with arguments {}
         set sim [uplevel 1 [list namespace which -command $sim]]
-        if {$sim eq {}} {return -code error {unknown simulator handle}}
+        if {$sim eq {}} {
+            return -code error {unknown simulator handle}
+        }
         if {!$nocleanup} {
             $sim command {destroy all}
         }

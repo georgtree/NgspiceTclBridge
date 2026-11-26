@@ -83,7 +83,7 @@ AC_SUBST([DOC_HTML_FILES])
 
 # Test files to include in the distribution.
 # Paths are relative to $srcdir.
-DIST_TEST_FILES="test/all.tcl test/ngspicebridge.test"
+DIST_TEST_FILES="test/all.tcl test/ngspicebridge.test test/helpSynopsis.test"
 AC_SUBST([DIST_TEST_FILES])
 
 TEA_PUBLIC_TCL_HEADERS

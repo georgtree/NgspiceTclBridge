@@ -1,0 +1,18 @@
+package require tcltest 2
+namespace import ::tcltest::*
+package require ngspicetclbridge
+
+# A nonexistent handle also ensures that -help returns before calling the native operation.
+foreach operation {eventnodes eventdata command circuit plot inputpath waitevent asyncvector isrunning abort destroy flush vectors initvectors messages eventcounts} {
+    test help-synopsis-$operation {handle help names the public invocation} -body {
+        ::ngspicetclbridge::Dispatch ::helpSim $operation -help
+    } -match glob -output "::helpSim $operation*" -result {}
+}
+
+test help-synopsis-configure {configure documents queries as well as updates} -body {
+    ::ngspicetclbridge::configure -help
+} -match glob -output {::ngspicetclbridge::configure *option*} -result {}
+test help-synopsis-inputpath {inputpath requires one of its two alternatives} -body {
+    ::ngspicetclbridge::Dispatch ::helpSim inputpath -help
+} -match glob -output {::helpSim inputpath -current | path*} -result {}
+cleanupTests

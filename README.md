@@ -26,7 +26,7 @@ For building, you need Tcl development files, a C compiler and make. The ngspice
 included in the source tree. At runtime, you need:
 
 - An ngspice shared library, such as `libngspice.so`, `libngspice.dylib` or `ngspice.dll`.
-- [argparse](https://github.com/georgtree/argparse) 0.65 or later for all public commands; Tcllib (`textutil::adjust`) is also required.
+- [argparse](https://github.com/georgtree/argparse) 0.70 or later for all public commands; Tcllib (`textutil::adjust`) is also required.
 - Optionally, RBC for vector output (see below).
 
 ```sh
