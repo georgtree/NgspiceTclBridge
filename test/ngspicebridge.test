@@ -117,8 +117,12 @@ test test-1 {get initial vectors information} -setup {
     set s1 [ngspicetclbridge::new $ngspiceLibPath]
     $s1 circuit $resDivCircuit
 } -body {
+    set baseline [dict get [$s1 eventcounts] bg_running]
     $s1 command bg_run
-    $s1 waitevent send_stat 1000
+    set waited [$s1 waitevent bg_running -since $baseline -n 2 10000]
+    if {[dict get $waited status] ne {ok}} {
+        error "simulation did not finish: $waited"
+    }
     update
     return [$s1 initvectors]
 } -result {v1#branch {number 0 real 1} out {number 1 real 1} in {number 2 real 1} v-sweep {number 3 real 1}} -cleanup {
@@ -130,8 +134,12 @@ test test-2 {clear initial vectors information} -setup {
     set s1 [ngspicetclbridge::new $ngspiceLibPath]
     $s1 circuit $resDivCircuit
 } -body {
+    set baseline [dict get [$s1 eventcounts] bg_running]
     $s1 command bg_run
-    $s1 waitevent send_stat 1000
+    set waited [$s1 waitevent bg_running -since $baseline -n 2 10000]
+    if {[dict get $waited status] ne {ok}} {
+        error "simulation did not finish: $waited"
+    }
     update
     $s1 initvectors -clear
     return [$s1 initvectors]
@@ -144,8 +152,12 @@ test test-3 {get vectors information} -setup {
     set s1 [ngspicetclbridge::new $ngspiceLibPath]
     $s1 circuit $resDivCircuit
 } -body {
+    set baseline [dict get [$s1 eventcounts] bg_running]
     $s1 command bg_run
-    $s1 waitevent send_stat 1000
+    set waited [$s1 waitevent bg_running -since $baseline -n 2 10000]
+    if {[dict get $waited status] ne {ok}} {
+        error "simulation did not finish: $waited"
+    }
     update
     return [$s1 vectors]
 } -result {v1#branch {0.0 -3.3333333333333335e-5 -6.666666666666667e-5 -0.00010000000000000002 -0.00013333333333333334\
@@ -240,8 +252,22 @@ test test-8 {waitevent status} -setup {
     set s1 [ngspicetclbridge::new $ngspiceLibPath]
     $s1 circuit $resDivCircuit
 } -body {
+    set baseline [dict get [$s1 eventcounts] send_stat]
     $s1 command bg_run
-    return [$s1 waitevent send_stat 1000]
+    return [$s1 waitevent send_stat -since $baseline 1000]
+} -match glob -result {fired 1 count * status ok} -cleanup {
+    $s1 destroy
+    unset s1
+}
+
+test test-8.1 {waitevent includes status callbacks received before entering the wait} -setup {
+    set s1 [ngspicetclbridge::new $ngspiceLibPath]
+    $s1 circuit $resDivCircuit
+} -body {
+    set baseline [dict get [$s1 eventcounts] send_stat]
+    # Synchronous run makes the formerly racy callback ordering deterministic.
+    $s1 command run
+    return [$s1 waitevent send_stat -since $baseline 1000]
 } -match glob -result {fired 1 count * status ok} -cleanup {
     $s1 destroy
     unset s1
@@ -320,10 +346,16 @@ test test-11 {run long simulation, wait for ready message, and print status mess
     set s1 [ngspicetclbridge::new $ngspiceLibPath]
     $s1 circuit $fourBitAdderCircuit
 } -body {
+    set baseline [dict get [$s1 eventcounts] send_stat]
     $s1 command bg_run
     set message {}
     while {{# status[0]: --ready--} ni [$s1 messages]} {
-        $s1 waitevent send_stat
+        set waited [$s1 waitevent send_stat -since $baseline 10000]
+        if {[dict get $waited status] ne {ok}} {
+            error "simulation did not report ready: $waited"
+        }
+        # Use the returned count, not a fresh read that could skip a later callback.
+        set baseline [dict get $waited count]
         update
         set message [lindex [$s1 messages] end]
         puts $message
@@ -374,7 +406,10 @@ test test-14 {test of isrunning command} -setup {
     $s1 command bg_run
     set i 0
     while {$i<2} {
-        $s1 waitevent bg_running -since $baseline -n 1
+        set waited [$s1 waitevent bg_running -since $baseline -n [expr {$i+1}] 30000]
+        if {[dict get $waited status] ne {ok}} {
+            error "background transition did not arrive: $waited"
+        }
         if {$i==0} {
             set result [$s1 isrunning]
         }
@@ -387,15 +422,23 @@ test test-14 {test of isrunning command} -setup {
     unset s1 result
 }
 
-test test-15 {run two times without processing events with update after first time - check that internal storage and Tcl\
+test test-15 {run two times without processing events until after the second run - check that internal storage and Tcl\
                      vectors values are resetted} -setup {
     set s1 [ngspicetclbridge::new $ngspiceLibPath]
     $s1 circuit $resDivCircuit
 } -body {
+    set baseline [dict get [$s1 eventcounts] bg_running]
     $s1 command bg_run
-    $s1 waitevent send_stat 1000
+    set waited [$s1 waitevent bg_running -since $baseline -n 2 10000]
+    if {[dict get $waited status] ne {ok}} {
+        error "simulation did not finish: $waited"
+    }
+    set baseline [dict get [$s1 eventcounts] bg_running]
     $s1 command bg_run
-    $s1 waitevent send_stat 1000
+    set waited [$s1 waitevent bg_running -since $baseline -n 2 10000]
+    if {[dict get $waited status] ne {ok}} {
+        error "simulation did not finish: $waited"
+    }
     update
     return [$s1 vectors]
 } -result {v1#branch {0.0 -3.3333333333333335e-5 -6.666666666666667e-5 -0.00010000000000000002 -0.00013333333333333334\
